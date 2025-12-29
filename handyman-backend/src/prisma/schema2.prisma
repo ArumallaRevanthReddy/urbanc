@@ -1,0 +1,448 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model UserPermission {
+  id         Int        @id @default(autoincrement())
+  fullAccess Boolean
+  UserRole   UserRole[]
+}
+
+model UserRole {
+  id              Int            @id @default(autoincrement())
+  groupName       String
+  userPermissions UserPermission @relation(fields: [permissions], references: [id])
+  permissions     Int
+  authUser        AuthUser[]
+}
+
+// model AuthUser {
+//   email      String              @id
+//   pwd        String
+//   role       UserRole            @relation(fields: [roleId], references: [id])
+//   roleId     Int
+//   business   ProductCredentials? @relation(fields: [businessId], references: [businessId])
+//   businessId Int?
+// }
+
+model AuthUser {
+  email         String             @id
+  pwd           String
+  role          UserRole           @relation(fields: [roleId], references: [id])
+  roleId        Int
+  BusinessOwner AuthBusinessOwner?
+}
+
+model AuthBusinessOwner {
+  emailRef   AuthUser?           @relation(fields: [email], references: [email])
+  email      String              @unique
+  business   ProductCredentials? @relation(fields: [businessId], references: [businessId])
+  businessId Int?                @unique
+}
+
+model ProductBundle {
+  id                     Int                      @id @default(autoincrement())
+  bundleType             String                   @unique
+  description            String?
+  tradieLicenseCost      Int?
+  managerLicenseCost     Int?
+  annualDiscount         Int?
+  monthlyDiscount        Int?
+  validity               String?
+  // BusinessOwnerDetails   BusinessOwnerDetails[]
+  ProductBundle_Features ProductBundle_Features[]
+  ProductBundle_Discount ProductBundle_Discount[]
+  BusinessProductBundle  BusinessProductBundle[]
+}
+
+model ProductBundle_Features {
+  bundle                     ProductBundle @relation(fields: [bundleId], references: [id])
+  bundleId                   Int           @id
+  jobSchedulingAndMonitoring Boolean
+  routePlanningAndTracking   Boolean
+  assetManagement            Boolean
+
+  @@unique([jobSchedulingAndMonitoring, routePlanningAndTracking, assetManagement])
+}
+
+model ProductBundle_Discount {
+  bundle       ProductBundle      @relation(fields: [bundleId], references: [id])
+  bundleId     Int                @id
+  timeperiod   CalendarTimePeriod @relation(fields: [timeperiodId], references: [id])
+  timeperiodId Int
+  name         String
+  discount     Int
+
+  @@unique([bundleId, timeperiodId])
+  @@unique([bundleId, name])
+}
+
+model ProductCredentials {
+  email                         String                          @unique
+  licenseKey                    String                          @unique
+  isActive                      Boolean
+  businessId                    Int                             @unique @default(autoincrement())
+  BusinessDetails               BusinessDetails?
+  BusinessOwner                 AuthBusinessOwner?
+  BusinessOwnerDetails          BusinessOwnerDetails?
+  BusinessBranchOffice          BusinessBranchOffice[]
+  CalendarWorkshift             CalendarWorkshift[]
+  CalendarLeaves                CalendarLeaves[]
+  EmployeeProfile               EmployeeProfile[]
+  BusinessHoliday               BusinessHoliday[]
+  BusinessBankDetails           BusinessBankDetails?
+  BusinessAccountingDetails     BusinessAccountingDetails[]
+  BusinessPaymentGatewayDetails BusinessPaymentGatewayDetails[]
+  BusinessDigitalWalletDetails  BusinessDigitalWalletDetails[]
+  BusinessServiceIndustry       BusinessServiceIndustry[]
+  // ServiceSkills                 ServiceSkills[]
+  BusinessProductBundle         BusinessProductBundle?
+  BusinessMainOffice            BusinessMainOffice[]
+  BusinessServicePrice          BusinessServicePrice[]
+  // AuthUser                      AuthUser[]
+}
+
+model BusinessOwnerDetails {
+  business              ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId            Int                @id
+  email                 String
+  name                  String
+  phone                 String
+  // businessProductBundle ProductBundle      @relation(fields: [productBundle], references: [id])
+  // productBundle         Int
+}
+
+model BusinessDetails {
+  business     ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId   Int                @id
+  businessName String
+  businessType String
+  phone        String
+  email        String
+  ABN          Int
+  TFN          Int
+}
+
+model Country {
+  id    Int     @id @default(autoincrement())
+  name  String  @unique
+  State State[]
+}
+
+model State {
+  id              Int               @id @default(autoincrement())
+  name            String
+  country         Country           @relation(fields: [countryId], references: [id])
+  countryId       Int
+  BusinessAddress BusinessAddress[]
+  CalendarHoliday CalendarHoliday[]
+
+  @@unique([name, countryId])
+}
+
+model BusinessAddress {
+  id                   Int                    @id @default(autoincrement())
+  state                State                  @relation(fields: [stateId], references: [id])
+  stateId              Int
+  address              String
+  BusinessBranchOffice BusinessBranchOffice[]
+  BusinessMainOffice   BusinessMainOffice[]
+}
+
+model BusinessBranchOffice {
+  addressId  Int
+  businessId Int
+  address    BusinessAddress    @relation(fields: [addressId], references: [id])
+  business   ProductCredentials @relation(fields: [businessId], references: [businessId])
+  isdeleted  Boolean
+
+  @@id([addressId, businessId])
+}
+
+model BusinessMainOffice {
+  addressId  Int
+  businessId Int
+  address    BusinessAddress    @relation(fields: [addressId], references: [id])
+  business   ProductCredentials @relation(fields: [businessId], references: [businessId])
+
+  @@id([addressId, businessId])
+}
+
+model CalendarTimePeriod {
+  id                     Int                      @id @default(autoincrement())
+  startTime              String
+  endTime                String
+  CalendarWorkshift      CalendarWorkshift[]
+  CalenderBreakTime      CalendarBreakTime[]
+  ProductBundle_Discount ProductBundle_Discount[]
+
+  @@unique([startTime, endTime])
+}
+
+model CalendarWorkshift {
+  id                Int                 @id @default(autoincrement())
+  workshiftName     String
+  business          ProductCredentials  @relation(fields: [businessId], references: [businessId])
+  businessId        Int
+  shift             CalendarTimePeriod  @relation(fields: [shiftId], references: [id])
+  shiftId           Int
+  CalenderBreakTime CalendarBreakTime[]
+
+  @@unique([workshiftName, businessId])
+}
+
+model CalendarBreakTime {
+  workshift   CalendarWorkshift  @relation(fields: [workshiftId], references: [id])
+  workshiftId Int
+  break       CalendarTimePeriod @relation(fields: [breakId], references: [id])
+  breakId     Int
+
+  @@id([workshiftId, breakId])
+}
+
+model CalendarHoliday {
+  id                     Int               @unique @default(autoincrement())
+  location               State             @relation(fields: [locationId], references: [id])
+  locationId             Int
+  holidayName            String
+  holidayDate            String
+  holidayType            String
+  BusinessAddressHoliday BusinessHoliday[]
+
+  @@id([holidayDate, holidayName, locationId])
+}
+
+model BusinessHoliday {
+  business   ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId Int
+  holiday    CalendarHoliday    @relation(fields: [holidayId], references: [id])
+  holidayId  Int
+
+  @@id([businessId, holidayId])
+}
+
+model EmployeeProfile {
+  id          Int                @id @default(autoincrement())
+  name        String             @unique
+  description String
+  business    ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId  Int
+
+  CalendarLeaves CalendarLeaves[]
+}
+
+model CalendarLeaves {
+  business         ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId       Int
+  year             Int
+  profile          EmployeeProfile    @relation(fields: [profileId], references: [id])
+  profileId        Int
+  annualLeave      Int
+  sickLeave        Int
+  bereavementLeave Int
+
+  @@id([year, profileId, businessId])
+}
+
+model FinancialBankDetails {
+  id                  Int                   @id @default(autoincrement())
+  bsb                 String
+  accountNo           String                @unique
+  bankName            String
+  BusinessBankDetails BusinessBankDetails[]
+}
+
+model BusinessBankDetails {
+  business   ProductCredentials   @relation(fields: [businessId], references: [businessId])
+  businessId Int                  @unique
+  bank       FinancialBankDetails @relation(fields: [bankId], references: [id])
+  bankId     Int
+}
+
+model FinancialAccountingDetails {
+  id                        Int                         @id @default(autoincrement())
+  name                      String                      @unique
+  description               String
+  BusinessAccountingDetails BusinessAccountingDetails[]
+}
+
+model BusinessAccountingDetails {
+  business     ProductCredentials         @relation(fields: [businessId], references: [businessId])
+  businessId   Int
+  accounting   FinancialAccountingDetails @relation(fields: [accountingId], references: [id])
+  accountingId Int
+  apiKeyId     String
+  apiKeySecret String
+
+  @@unique([businessId, accountingId])
+}
+
+model FinancialPaymentGatewayDetails {
+  id                            Int                             @id @default(autoincrement())
+  name                          String                          @unique
+  description                   String
+  BusinessPaymentGatewayDetails BusinessPaymentGatewayDetails[]
+}
+
+model BusinessPaymentGatewayDetails {
+  business         ProductCredentials             @relation(fields: [businessId], references: [businessId])
+  businessId       Int
+  paymentGateway   FinancialPaymentGatewayDetails @relation(fields: [paymentGatewayId], references: [id])
+  paymentGatewayId Int
+  title            String
+  description      String
+  apiKeyId         String
+  apiKeySecret     String
+
+  @@unique([businessId, paymentGatewayId])
+}
+
+model FinancialDigitalWalletDetails {
+  id                           Int                            @id @default(autoincrement())
+  name                         String
+  description                  String
+  BusinessDigitalWalletDetails BusinessDigitalWalletDetails[]
+}
+
+model BusinessDigitalWalletDetails {
+  business     ProductCredentials            @relation(fields: [businessId], references: [businessId])
+  businessId   Int
+  wallet       FinancialDigitalWalletDetails @relation(fields: [walletId], references: [id])
+  walletId     Int
+  title        String
+  description  String
+  apiKeyId     String
+  apiKeySecret String
+
+  @@unique([businessId, walletId])
+}
+
+model BusinessProductBundle {
+  business          ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId        Int                @unique
+  tradieLicensesNo  Int
+  managerLicensesNo Int
+  // subscriptionStartDate String
+  // isYearly              Boolean
+  businessProductBundle ProductBundle      @relation(fields: [productBundle], references: [id])
+  productBundle         Int
+}
+
+// super admin changes starts
+// model BusinessServiceIndustry {
+//   id              Int                 @id @default(autoincrement())
+//   business        ProductCredentials? @relation(fields: [businessId], references: [businessId])
+//   businessId      Int?
+//   industry        ServiceIndustry     @relation(fields: [industryId], references: [id])
+//   industryId      Int
+//   image           Boolean
+//   ServiceCategory ServiceCategory[]
+
+//   @@unique([businessId, industryId])
+// }
+
+// model ServiceIndustry {
+//   id                      Int                       @id @default(autoincrement())
+//   name                    String
+//   description             String
+//   isDefault               Boolean
+//   BusinessServiceIndustry BusinessServiceIndustry[]
+
+//   @@unique([description, name, isDefault])
+// }
+
+// model ServiceCategory {
+//   id                 Int                     @id @default(autoincrement())
+//   industry           BusinessServiceIndustry @relation(fields: [industryId], references: [id])
+//   industryId         Int
+//   name               String
+//   description        String
+//   image              String?
+//   ServiceSubCategory ServiceSubCategory[]
+// }
+
+model BusinessServiceIndustry {
+  id         Int                 @id @default(autoincrement())
+  business   ProductCredentials? @relation(fields: [businessId], references: [businessId])
+  businessId Int?
+  industry   ServiceIndustry     @relation(fields: [industryId], references: [id])
+  industryId Int
+
+  @@unique([businessId, industryId])
+}
+
+model ServiceIndustry {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String
+  image       Boolean
+
+  ServiceCategory         ServiceCategory[]
+  BusinessServiceIndustry BusinessServiceIndustry[]
+
+  @@unique([description, name])
+}
+
+model ServiceCategory {
+  id                 Int                  @id @default(autoincrement())
+  industry           ServiceIndustry      @relation(fields: [industryId], references: [id])
+  industryId         Int
+  name               String
+  description        String
+  image              Boolean
+  ServiceSubCategory ServiceSubCategory[]
+}
+
+model ServiceSubCategory {
+  id                        Int                         @id @default(autoincrement())
+  category                  ServiceCategory             @relation(fields: [categoryId], references: [id])
+  categoryId                Int
+  name                      String
+  description               String
+  image                     Boolean
+  actualPrice               Int
+  priceForCustomer          Int
+  estimatedTime             String
+  ServiceSubCategory_Skills ServiceSubCategory_Skills[]
+}
+
+model ServiceSubCategory_Skills {
+  skill         ServiceSkills      @relation(fields: [skillId], references: [id])
+  skillId       Int
+  subcategory   ServiceSubCategory @relation(fields: [subCategoryId], references: [id])
+  subCategoryId Int
+
+  @@unique([skillId, subCategoryId])
+}
+
+model ServiceSkills {
+  id                         Int                         @id @default(autoincrement())
+  name                       String
+  // business                   ProductCredentials          @relation(fields: [businessId], references: [businessId])
+  // businessId                 Int
+  ServiceSubCategory_Skills2 ServiceSubCategory_Skills[]
+  BusinessServicePrice       BusinessServicePrice[]
+
+  @@unique([name])
+}
+
+model BusinessServicePrice {
+  business      ProductCredentials @relation(fields: [businessId], references: [businessId])
+  businessId    Int
+  skill         ServiceSkills      @relation(fields: [skillId], references: [id])
+  skillId       Int
+  price         Int
+  estimatedTime String
+
+  @@unique([skillId, businessId])
+}
+
+// super admin changes ends
